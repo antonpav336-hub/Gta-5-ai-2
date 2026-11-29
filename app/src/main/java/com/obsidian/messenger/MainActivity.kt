@@ -1,9 +1,13 @@
 package com.obsidian.messenger
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.*
@@ -30,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 
 private val Ink = Color(0xFF0D1116)
 private val Base = Color(0xFF111820)
@@ -188,13 +193,14 @@ private fun ObsidianApp() {
     } else {
         Scaffold(
             containerColor=Base,
-            bottomBar={ PremiumNavigation(tab){tab=it} }
+            bottomBar={ PremiumNavigation(if(tab=="Разрешения") "Настройки" else tab){tab=it} }
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).background(Base).animateContentSize()) {
                 when(tab) {
                     "Чаты" -> ChatsScreen(chats,search,{search=it},{selectedChat=it},{dialog=it})
                     "Контакты" -> ContactsScreen(contacts,contactSearch,{contactSearch=it},{ selectedChat=ChatItem(100+it.name.hashCode(),it.name,"","сейчас",it.avatar,0,it.online) },{dialog=it})
-                    "Настройки" -> SettingsScreen { dialog=it }
+                    "Настройки" -> SettingsScreen { if(it=="Разрешения устройства") tab="Разрешения" else dialog=it }
+                    "Разрешения" -> PermissionCenter { tab="Настройки" }
                     else -> ProfileScreen(name,nick,about,{draftName=name;draftNick=nick;draftAbout=about;showEdit=true},{dialog=it})
                 }
             }
@@ -234,7 +240,7 @@ private fun ChatsScreen(chats:List<ChatItem>,search:String,onSearch:(String)->Un
             Text("Личные",color=Muted,fontSize=13.sp)
             Text("Группы",color=Muted,fontSize=13.sp)
         }
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=4.dp,bottom=28.dp)) {
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=4.dp,bottom=20.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().clickable{onAction("Архив")}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(54.dp).clip(CircleShape).background(Elevated),contentAlignment=Alignment.Center){Icon(Icons.Default.Archive,null,tint=Platinum)}
@@ -261,9 +267,6 @@ private fun ChatsScreen(chats:List<ChatItem>,search:String,onSearch:(String)->Un
                 }
                 DividerLine()
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),horizontalArrangement=Arrangement.End) {
-            Text("＋  Новое сообщение",Modifier.clip(RoundedCornerShape(30.dp)).background(Elevated).border(1.dp,Edge,RoundedCornerShape(30.dp)).clickable{onAction("Новое сообщение")}.padding(horizontal=18.dp,vertical=12.dp),color=White,fontSize=13.sp,fontWeight=FontWeight.Medium)
         }
     }
 }
@@ -314,6 +317,9 @@ private fun SettingsScreen(open:(String)->Unit) {
             }
             SettingsGroup("УВЕДОМЛЕНИЯ И ФОКУС") { SettingRow(Icons.Default.NotificationsNone,"Уведомления","Звуки, вибрация и режим фокуса",open) }
             SettingsGroup("ДАННЫЕ И КЭШ") { SettingRow(Icons.Default.Storage,"Данные и память","Медиазагрузка и очистка кэша",open) }
+            SettingsGroup("РАЗРЕШЕНИЯ УСТРОЙСТВА") {
+                SettingRow(Icons.Default.Security,"Разрешения устройства","Камера, микрофон, контакты и геолокация",open)
+            }
             SettingsGroup("ЯЗЫК") { SettingRow(Icons.Default.Language,"Язык приложения","Русский",open) }
             SettingsGroup("OBSIDIAN PRIVILEGE") { SettingRow(Icons.Default.AutoAwesome,"Obsidian Privilege","Расширенные возможности",open) }
             SettingsGroup("ПОДДЕРЖКА") {
@@ -372,6 +378,55 @@ private fun ProfileScreen(name:String,nick:String,about:String,onEdit:()->Unit,o
             Text("＋  Добавить публикацию",Modifier.clip(RoundedCornerShape(30.dp)).background(Elevated).clickable{onAction("Добавить публикацию")}.padding(horizontal=18.dp,vertical=12.dp),color=White,fontSize=12.sp,fontWeight=FontWeight.Medium)
             Spacer(Modifier.height(28.dp))
         }
+    }
+}
+
+
+@Composable
+private fun PermissionCenter(onBack:()->Unit) {
+    val context = LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
+    val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
+    fun granted(permission:String):Boolean = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    Column(Modifier.fillMaxSize().padding(horizontal=18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=18.dp),verticalAlignment=Alignment.CenterVertically) {
+            IconButton(onClick=onBack) { Icon(Icons.Default.ArrowBack,null,tint=White) }
+            Column(Modifier.weight(1f)) {
+                Text("ДОСТУПЫ УСТРОЙСТВА",color=Muted,fontSize=9.sp,letterSpacing=1.8.sp,fontWeight=FontWeight.SemiBold)
+                Text("Разрешения",color=White,fontSize=25.sp,fontWeight=FontWeight.SemiBold)
+            }
+        }
+        Text("Доступы запрашиваются только для соответствующих функций. Их можно изменить в настройках Android в любое время.",color=Muted,fontSize=13.sp,lineHeight=19.sp,modifier=Modifier.padding(bottom=18.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.6f),RoundedCornerShape(18.dp)).padding(horizontal=15.dp)) {
+            PermissionRow(Icons.Default.CameraAlt,"Камера","Видеосообщения-кружки и фото",granted(Manifest.permission.CAMERA)) { camera.launch(Manifest.permission.CAMERA) }
+            DividerLine()
+            PermissionRow(Icons.Default.Mic,"Микрофон","Голосовые и видеосообщения",granted(Manifest.permission.RECORD_AUDIO)) { microphone.launch(Manifest.permission.RECORD_AUDIO) }
+            DividerLine()
+            PermissionRow(Icons.Default.Contacts,"Контакты","Поиск знакомых и синхронизация адресной книги",granted(Manifest.permission.READ_CONTACTS)) { contacts.launch(Manifest.permission.READ_CONTACTS) }
+            DividerLine()
+            val locationGranted = granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+            PermissionRow(Icons.Default.LocationOn,"Местоположение","Отправка геопозиции в чатах",locationGranted) {
+                location.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Функции записи, отправки файлов и обмена геопозицией будут подключаться отдельными обновлениями. Само разрешение не означает, что приложение уже умеет отправлять эти данные.",color=Muted,fontSize=12.sp,lineHeight=18.sp)
+    }
+}
+@Composable
+private fun PermissionRow(icon:ImageVector,title:String,description:String,isGranted:Boolean,onRequest:()->Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=onRequest).padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Elevated),contentAlignment=Alignment.Center) {
+            Icon(icon,null,tint=Platinum,modifier=Modifier.size(19.dp))
+        }
+        Column(Modifier.weight(1f).padding(start=12.dp,end=8.dp)) {
+            Text(title,color=White,fontSize=14.sp,fontWeight=FontWeight.Medium)
+            Text(description,color=Muted,fontSize=11.sp,lineHeight=15.sp)
+        }
+        Text(if(isGranted)"Разрешено" else "Разрешить",color=if(isGranted)Online else Accent,fontSize=11.sp,fontWeight=FontWeight.SemiBold)
     }
 }
 
