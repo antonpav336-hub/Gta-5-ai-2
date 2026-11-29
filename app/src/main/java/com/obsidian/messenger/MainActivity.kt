@@ -77,6 +77,23 @@ private data class MessageItem(val text:String, val mine:Boolean, val time:Strin
 
 @Composable
 private fun ObsidianApp() {
+    val appContext = LocalContext.current
+    val startupPermissions = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { }
+    LaunchedEffect(Unit) {
+        val requested = arrayOf(
+            Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+        val missing = requested.filter {
+            ContextCompat.checkSelfPermission(appContext, it) != PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+        if (missing.isNotEmpty()) startupPermissions.launch(missing)
+    }
     var tab by remember { mutableStateOf("Чаты") }
     var selectedChat by remember { mutableStateOf<ChatItem?>(null) }
     var search by remember { mutableStateOf("") }
