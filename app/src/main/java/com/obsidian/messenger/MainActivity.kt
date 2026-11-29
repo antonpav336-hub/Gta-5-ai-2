@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -119,18 +120,69 @@ private fun ObsidianApp() {
                 Text("СЕГОДНЯ",Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).background(Surface).padding(horizontal=12.dp,vertical=6.dp),color=Muted,fontSize=10.sp,letterSpacing=1.sp)
                 thread.filter { it.text.isNotBlank() }.forEach { item ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.mine) Arrangement.End else Arrangement.Start) {
-                        Column(Modifier.widthIn(max=300.dp).clip(RoundedCornerShape(18.dp)).background(if(item.mine) Color(0xFF2A3A46) else Surface).border(1.dp,Edge.copy(alpha=.45f),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=10.dp)) {
-                            Text(item.text,color=White,fontSize=15.sp)
-                            Text(item.time,color=Muted,fontSize=10.sp,modifier=Modifier.align(Alignment.End))
+                        Column(
+                            Modifier.widthIn(max=310.dp)
+                                .clip(RoundedCornerShape(
+                                    topStart=if(item.mine) 20.dp else 7.dp,
+                                    topEnd=if(item.mine) 7.dp else 20.dp,
+                                    bottomStart=20.dp,bottomEnd=20.dp
+                                ))
+                                .background(if(item.mine) Brush.linearGradient(listOf(Color(0xFF426FCB),Color(0xFF337FDC))) else Brush.linearGradient(listOf(Color(0xFF202C38),Color(0xFF1B2732))))
+                                .border(1.dp,if(item.mine) Color(0xFF76A2F0).copy(alpha=.35f) else Edge.copy(alpha=.55f),RoundedCornerShape(20.dp))
+                                .padding(horizontal=14.dp,vertical=10.dp)
+                        ) {
+                            Text(item.text,color=White,fontSize=15.sp,lineHeight=20.sp)
+                            Row(Modifier.align(Alignment.End).padding(top=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Text(item.time,color=White.copy(alpha=.68f),fontSize=10.sp,fontFamily=FontFamily.Monospace)
+                                if(item.mine) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(Icons.Default.DoneAll,null,tint=Color(0xFFB8D9F5),modifier=Modifier.size(13.dp))
+                                }
+                            }
                         }
                     }
                 }
                 }
             }
-            Row(Modifier.fillMaxWidth().background(Surface).border(1.dp,Edge.copy(alpha=.65f),RoundedCornerShape(topStart=20.dp,topEnd=20.dp)).padding(horizontal=8.dp, vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                IconButton(onClick={dialog="Вложения"}) { Icon(Icons.Default.Add,null,tint=Muted) }
-                BasicTextField(message,{message=it},Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Elevated).padding(horizontal=16.dp,vertical=15.dp),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=White,fontSize=15.sp),decorationBox={inner->if(message.isEmpty()) Text("Сообщение",color=Muted);inner()})
-                IconButton(onClick={if(message.isNotBlank()){thread.add(MessageItem(message,true,"сейчас"));message=""}}) { Icon(Icons.Default.Send,null,tint=Accent) }
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Surface, Base)))
+                    .navigationBarsPadding()
+                    .padding(horizontal=12.dp, vertical=9.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Elevated)
+                    .border(1.dp, Edge.copy(alpha=.8f), RoundedCornerShape(28.dp))
+                    .padding(horizontal=5.dp, vertical=4.dp),
+                verticalAlignment=Alignment.CenterVertically
+            ) {
+                IconButton(onClick={dialog="Эмодзи"}) {
+                    Icon(Icons.Default.EmojiEmotions,null,tint=Muted,modifier=Modifier.size(23.dp))
+                }
+                BasicTextField(
+                    value=message,
+                    onValueChange={message=it},
+                    modifier=Modifier.weight(1f).padding(horizontal=5.dp, vertical=10.dp),
+                    minLines=1,
+                    maxLines=4,
+                    textStyle=androidx.compose.ui.text.TextStyle(color=White,fontSize=15.sp,lineHeight=20.sp),
+                    decorationBox={inner->if(message.isEmpty()) Text("Сообщение",color=Muted,fontSize=15.sp);inner()}
+                )
+                IconButton(onClick={dialog="Вложения"}) {
+                    Icon(Icons.Default.AttachFile,null,tint=Muted,modifier=Modifier.size(23.dp))
+                }
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape)
+                        .background(if(message.isBlank()) Color(0xFF2A9BD8) else Color(0xFF3987D9))
+                        .clickable {
+                            if(message.isNotBlank()) {
+                                thread.add(MessageItem(message,true,"сейчас"))
+                                message=""
+                            } else dialog="Голосовое сообщение"
+                        },
+                    contentAlignment=Alignment.Center
+                ) {
+                    Icon(if(message.isBlank()) Icons.Default.Mic else Icons.Default.Send,null,tint=White,modifier=Modifier.size(21.dp))
+                }
             }
         }
     } else {
