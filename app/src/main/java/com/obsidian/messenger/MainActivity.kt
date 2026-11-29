@@ -4,6 +4,10 @@ import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.view.WindowManager
+import android.media.MediaRecorder
+import android.media.MediaPlayer
+import android.net.Uri
+import java.io.File
 import android.content.Intent
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
@@ -64,7 +68,7 @@ class MainActivity : ComponentActivity() {
 
 private data class ChatItem(val id:Int, val name:String, val preview:String, val time:String, val avatar:String, val unread:Int=0, val online:Boolean=false, val muted:Boolean=false)
 private data class ContactItem(val name:String, val status:String, val avatar:String, val online:Boolean=false)
-private data class MessageItem(val text:String, val mine:Boolean, val time:String)
+private data class MessageItem(val text:String, val mine:Boolean, val time:String, val mediaType:String="", val mediaPath:String="")
 
 @Composable
 private fun ObsidianApp() {
@@ -106,9 +110,15 @@ private fun ObsidianApp() {
         var message by remember(chat.id) { mutableStateOf("") }
         var videoMode by remember(chat.id) { mutableStateOf(false) }
         var recording by remember(chat.id) { mutableStateOf(false) }
+        var recorder by remember(chat.id) { mutableStateOf<MediaRecorder?>(null) }
+        var voiceFile by remember(chat.id) { mutableStateOf<File?>(null) }
         val context = LocalContext.current
         val videoCapture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == android.app.Activity.RESULT_OK) thread.add(MessageItem("Видеосообщение записано", true, "сейчас"))
+            if (result.resultCode == android.app.Activity.RESULT_OK) {
+                val uri = result.data?.data
+                if (uri != null) thread.add(MessageItem("", true, "сейчас", "video", uri.toString()))
+                else dialog = "Камера не вернула видеофайл"
+            }
         }
         Column(Modifier.fillMaxSize().background(Base).imePadding()) {
             Row(Modifier.fillMaxWidth().background(Surface).padding(horizontal=8.dp, vertical=8.dp), verticalAlignment=Alignment.CenterVertically) {
@@ -146,7 +156,15 @@ private fun ObsidianApp() {
                                 .border(1.dp,if(item.mine) Color(0xFF76A2F0).copy(alpha=.35f) else Edge.copy(alpha=.55f),RoundedCornerShape(20.dp))
                                 .padding(horizontal=14.dp,vertical=10.dp)
                         ) {
-                            Text(item.text,color=White,fontSize=15.sp,lineHeight=20.sp)
+                            when(item.mediaType) {
+                                "audio" -> AudioMessageContent(item.mediaPath)
+                                "video" -> VideoMessageContent(item.mediaPath) {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.mediaPath), "video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                    } catch (_: Exception) { dialog = "Не удалось открыть видеосообщение" }
+                                }
+                                else -> Text(item.text,color=White,fontSize=15.sp,lineHeight=20.sp)
+                            }
                             Row(Modifier.align(Alignment.End).padding(top=5.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(item.time,color=White.copy(alpha=.68f),fontSize=10.sp,fontFamily=FontFamily.Monospace)
                                 if(item.mine) {
@@ -205,16 +223,48 @@ private fun ObsidianApp() {
                                                 videoCapture.launch(intent)
                                             } else dialog = "Разрешите доступ к камере в разделе Настройки → Разрешения устройства"
                                         } else {
-                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) recording = true
-                                            else dialog = "Разрешите доступ к микрофону в разделе Настройки → Разрешения устройства"
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                                try {
+                                                    val file = File(context.cacheDir, "voice_" + System.currentTimeMillis() + ".m4a")
+                                                    val media = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
+                                                    media.setAudioSource(MediaRecorder.AudioSource.MIC)
+                                                    media.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                                                    media.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                                                    media.setAudioEncodingBitRate(96000)
+                                                    media.setAudioSamplingRate(44100)
+                                                    media.setOutputFile(file.absolutePath)
+                                                    media.prepare()
+                                                    media.start()
+                                                    recorder = media
+                                                    voiceFile = file
+                                                    recording = true
+                                                } catch (_: Exception) {
+                                                    recorder?.release()
+                                                    recorder = null
+                                                    recording = false
+                                                    dialog = "Не удалось начать запись. Проверьте доступ к микрофону."
+                                                }
+                                            } else dialog = "Разрешите доступ к микрофону в разделе Настройки → Разрешения устройства"
                                         }
                                     }
                                 },
                                 onPress = {
                                     tryAwaitRelease()
                                     if (recording) {
-                                        recording = false
-                                        thread.add(MessageItem("Голосовое сообщение записано (демо)", true, "сейчас"))
+                                        try {
+                                            recorder?.stop()
+                                            voiceFile?.let { file ->
+                                                if (file.exists() && file.length() > 0L) thread.add(MessageItem("", true, "сейчас", "audio", file.absolutePath))
+                                            }
+                                        } catch (_: Exception) {
+                                            voiceFile?.delete()
+                                            dialog = "Запись слишком короткая. Удерживайте кнопку немного дольше."
+                                        } finally {
+                                            recorder?.release()
+                                            recorder = null
+                                            voiceFile = null
+                                            recording = false
+                                        }
                                     }
                                 }
                             )
@@ -258,6 +308,48 @@ private fun ObsidianApp() {
     )
 }
 
+@Composable
+private fun AudioMessageContent(path:String) {
+    var playing by remember(path) { mutableStateOf(false) }
+    val player = remember(path) { mutableStateOf<MediaPlayer?>(null) }
+    DisposableEffect(path) {
+        onDispose { try { player.value?.stop() } catch (_: Exception) {}; player.value?.release(); player.value=null }
+    }
+    Row(Modifier.widthIn(min=190.dp,max=250.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        IconButton(onClick={
+            try {
+                if (playing) { player.value?.pause(); playing=false }
+                else {
+                    if (player.value == null) {
+                        player.value = MediaPlayer().apply {
+                            setDataSource(path)
+                            setOnCompletionListener { playing=false; it.seekTo(0) }
+                            prepare()
+                        }
+                    }
+                    player.value?.start()
+                    playing=true
+                }
+            } catch (_: Exception) { playing=false }
+        },modifier=Modifier.size(38.dp).clip(CircleShape).background(Color.White)) {
+            Icon(if(playing) Icons.Default.Pause else Icons.Default.PlayArrow,null,tint=Color(0xFF315FBD),modifier=Modifier.size(25.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text("▁▃▅▂▆▃▇▂▅▃▁",color=Color.White.copy(alpha=.9f),fontSize=18.sp,letterSpacing=1.sp,maxLines=1)
+            Text(if(playing) "Воспроизводится" else "Голосовое сообщение",color=White.copy(alpha=.78f),fontSize=10.sp)
+        }
+    }
+}
+@Composable
+private fun VideoMessageContent(path:String,onPlay:()->Unit) {
+    Box(Modifier.size(154.dp).clip(CircleShape).background(Color(0xFF263746)).border(2.dp,Color.White.copy(alpha=.35f),CircleShape).clickable(onClick=onPlay),contentAlignment=Alignment.Center) {
+        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Icon(Icons.Default.PlayCircleFilled,null,tint=White,modifier=Modifier.size(42.dp))
+            Text("Видеокружок",color=White,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            Text("Нажмите для просмотра",color=White.copy(alpha=.7f),fontSize=9.sp)
+        }
+    }
+}
 @Composable
 private fun ChatsScreen(chats:List<ChatItem>,search:String,onSearch:(String)->Unit,onOpen:(ChatItem)->Unit,onAction:(String)->Unit) {
     Column(Modifier.fillMaxSize()) {
