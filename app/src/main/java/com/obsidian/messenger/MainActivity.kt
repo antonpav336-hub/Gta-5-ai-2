@@ -315,7 +315,7 @@ private fun ProfileScreen(name:String,nick:String,about:String,onEdit:()->Unit,o
     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(start=14.dp,end=14.dp,top=8.dp,bottom=8.dp).clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.65f),RoundedCornerShape(22.dp)).padding(horizontal=4.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
         items.forEach { (label,icon,count) ->
             val active=selected==label
-            val tint by animateColorAsState(if(active)White else Muted,label)
+            val tint by animateColorAsState(if(active)White else Muted,label=label)
             Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable{onSelect(label)}.background(if(active)Elevated else Color.Transparent).padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
                 Icon(icon,null,tint=tint,modifier=Modifier.size(21.dp))
                 Text(label,color=tint,fontSize=10.sp,fontWeight=if(active)FontWeight.SemiBold else FontWeight.Normal)
