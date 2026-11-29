@@ -4,6 +4,8 @@ import android.os.Bundle
 import android.Manifest
 import android.content.pm.PackageManager
 import android.view.WindowManager
+import android.content.Intent
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 
 private val Ink = Color(0xFF0D1116)
@@ -100,6 +104,12 @@ private fun ObsidianApp() {
         val chat = selectedChat!!
         val thread = messages.getOrPut(chat.id) { mutableStateListOf(MessageItem(chat.preview,false,chat.time)) }
         var message by remember(chat.id) { mutableStateOf("") }
+        var videoMode by remember(chat.id) { mutableStateOf(false) }
+        var recording by remember(chat.id) { mutableStateOf(false) }
+        val context = LocalContext.current
+        val videoCapture = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == android.app.Activity.RESULT_OK) thread.add(MessageItem("Видеосообщение записано", true, "сейчас"))
+        }
         Column(Modifier.fillMaxSize().background(Base).imePadding()) {
             Row(Modifier.fillMaxWidth().background(Surface).padding(horizontal=8.dp, vertical=8.dp), verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick={selectedChat=null}) { Icon(Icons.Default.ArrowBack,null,tint=White) }
@@ -176,17 +186,43 @@ private fun ObsidianApp() {
                     Icon(Icons.Default.AttachFile,null,tint=Muted,modifier=Modifier.size(23.dp))
                 }
                 Box(
-                    Modifier.size(42.dp).clip(CircleShape)
-                        .background(if(message.isBlank()) Color(0xFF2A9BD8) else Color(0xFF3987D9))
-                        .clickable {
-                            if(message.isNotBlank()) {
-                                thread.add(MessageItem(message,true,"сейчас"))
-                                message=""
-                            } else dialog="Голосовое сообщение"
+                    Modifier.size(44.dp).clip(CircleShape)
+                        .background(if(recording) Color(0xFFB94D55) else Color(0xFF2A9BD8))
+                        .pointerInput(message, videoMode, recording) {
+                            detectTapGestures(
+                                onTap = {
+                                    if (message.isNotBlank()) {
+                                        thread.add(MessageItem(message, true, "сейчас"))
+                                        message = ""
+                                    } else videoMode = !videoMode
+                                },
+                                onLongPress = {
+                                    if (message.isBlank()) {
+                                        if (videoMode) {
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                                val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE)
+                                                intent.putExtra(MediaStore.EXTRA_DURATION_LIMIT, 60)
+                                                videoCapture.launch(intent)
+                                            } else dialog = "Разрешите доступ к камере в разделе Настройки → Разрешения устройства"
+                                        } else {
+                                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) recording = true
+                                            else dialog = "Разрешите доступ к микрофону в разделе Настройки → Разрешения устройства"
+                                        }
+                                    }
+                                },
+                                onPress = {
+                                    tryAwaitRelease()
+                                    if (recording) {
+                                        recording = false
+                                        thread.add(MessageItem("Голосовое сообщение записано (демо)", true, "сейчас"))
+                                    }
+                                }
+                            )
                         },
                     contentAlignment=Alignment.Center
                 ) {
-                    Icon(if(message.isBlank()) Icons.Default.Mic else Icons.Default.Send,null,tint=White,modifier=Modifier.size(21.dp))
+                    Icon(when { message.isNotBlank() -> Icons.Default.Send; recording -> Icons.Default.Stop; videoMode -> Icons.Default.Videocam; else -> Icons.Default.Mic },
+                        contentDescription=if(videoMode) "Видеокружок" else "Голосовое сообщение", tint=White, modifier=Modifier.size(22.dp))
                 }
             }
         }
