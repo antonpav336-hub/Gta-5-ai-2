@@ -1,6 +1,7 @@
 package com.obsidian.messenger
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.animateColorAsState
@@ -45,6 +46,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(13, 17, 22)
         window.navigationBarColor = android.graphics.Color.rgb(13, 17, 22)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.decorView.systemUiVisibility = 0
         setContent { ObsidianApp() }
     }
@@ -92,7 +94,7 @@ private fun ObsidianApp() {
         val chat = selectedChat!!
         val thread = messages.getOrPut(chat.id) { mutableStateListOf(MessageItem(chat.preview,false,chat.time)) }
         var message by remember(chat.id) { mutableStateOf("") }
-        Column(Modifier.fillMaxSize().background(Base)) {
+        Column(Modifier.fillMaxSize().background(Base).imePadding()) {
             Row(Modifier.fillMaxWidth().background(Surface).padding(horizontal=8.dp, vertical=8.dp), verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick={selectedChat=null}) { Icon(Icons.Default.ArrowBack,null,tint=White) }
                 Avatar(chat.avatar, Modifier.size(42.dp), chat.online)
@@ -103,9 +105,19 @@ private fun ObsidianApp() {
                 IconButton(onClick={dialog="Звонки"}) { Icon(Icons.Default.Call,null,tint=Platinum) }
                 IconButton(onClick={dialog="Информация о чате"}) { Icon(Icons.Default.MoreHoriz,null,tint=Platinum) }
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            val threadScroll = rememberScrollState()
+            LaunchedEffect(thread.size) { threadScroll.animateScrollTo(threadScroll.maxValue) }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(threadScroll).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                if (thread.none { it.text.isNotBlank() }) {
+                    Spacer(Modifier.height(110.dp))
+                    Column(Modifier.fillMaxWidth().padding(horizontal=24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(58.dp).clip(CircleShape).background(Surface),contentAlignment=Alignment.Center) { Icon(Icons.Default.Forum,null,tint=Accent,modifier=Modifier.size(25.dp)) }
+                        Text("Начните диалог",color=White,fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+                        Text("Напишите первое сообщение — оно появится здесь",color=Muted,fontSize=13.sp,textAlign=TextAlign.Center)
+                    }
+                } else {
                 Text("СЕГОДНЯ",Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).background(Surface).padding(horizontal=12.dp,vertical=6.dp),color=Muted,fontSize=10.sp,letterSpacing=1.sp)
-                thread.forEach { item ->
+                thread.filter { it.text.isNotBlank() }.forEach { item ->
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.mine) Arrangement.End else Arrangement.Start) {
                         Column(Modifier.widthIn(max=300.dp).clip(RoundedCornerShape(18.dp)).background(if(item.mine) Color(0xFF2A3A46) else Surface).border(1.dp,Edge.copy(alpha=.45f),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=10.dp)) {
                             Text(item.text,color=White,fontSize=15.sp)
@@ -113,10 +125,11 @@ private fun ObsidianApp() {
                         }
                     }
                 }
+                }
             }
-            Row(Modifier.fillMaxWidth().background(Surface).navigationBarsPadding().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(Surface).border(1.dp,Edge.copy(alpha=.65f),RoundedCornerShape(topStart=20.dp,topEnd=20.dp)).padding(horizontal=8.dp, vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick={dialog="Вложения"}) { Icon(Icons.Default.Add,null,tint=Muted) }
-                BasicTextField(message,{message=it},Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(Elevated).padding(horizontal=16.dp,vertical=13.dp),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=White,fontSize=15.sp),decorationBox={inner->if(message.isEmpty()) Text("Сообщение",color=Muted);inner()})
+                BasicTextField(message,{message=it},Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(Elevated).padding(horizontal=16.dp,vertical=15.dp),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=White,fontSize=15.sp),decorationBox={inner->if(message.isEmpty()) Text("Сообщение",color=Muted);inner()})
                 IconButton(onClick={if(message.isNotBlank()){thread.add(MessageItem(message,true,"сейчас"));message=""}}) { Icon(Icons.Default.Send,null,tint=Accent) }
             }
         }
@@ -169,7 +182,7 @@ private fun ChatsScreen(chats:List<ChatItem>,search:String,onSearch:(String)->Un
             Text("Личные",color=Muted,fontSize=13.sp)
             Text("Группы",color=Muted,fontSize=13.sp)
         }
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=18.dp,vertical=4.dp)) {
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=4.dp,bottom=28.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().clickable{onAction("Архив")}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
                     Box(Modifier.size(54.dp).clip(CircleShape).background(Elevated),contentAlignment=Alignment.Center){Icon(Icons.Default.Archive,null,tint=Platinum)}
@@ -213,7 +226,7 @@ private fun ContactsScreen(contacts:List<ContactItem>,search:String,onSearch:(St
             QuickAction("↗","Недавние звонки",Modifier.weight(1f)){onAction("Недавние звонки")}
         }
         Text("КОНТАКТЫ  ·  ПО АЛФАВИТУ",Modifier.padding(start=22.dp,top=6.dp,bottom=8.dp),color=Muted,fontSize=10.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.SemiBold)
-        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=20.dp,vertical=4.dp)) {
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=4.dp,bottom=32.dp)) {
             items(contacts.filter{it.name.contains(search,true)},key={it.name}) { contact ->
                 Row(Modifier.fillMaxWidth().clickable{onOpen(contact)}.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
                     Avatar(contact.avatar,Modifier.size(48.dp),contact.online)
