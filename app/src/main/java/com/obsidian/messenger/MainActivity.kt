@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.view.WindowManager
 import android.media.MediaRecorder
 import android.media.MediaPlayer
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import java.io.File
 import android.content.Intent
@@ -28,10 +29,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -342,11 +347,23 @@ private fun AudioMessageContent(path:String) {
 }
 @Composable
 private fun VideoMessageContent(path:String,onPlay:()->Unit) {
+    val context = LocalContext.current
+    var frame by remember(path) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(path) {
+        frame = withContext(Dispatchers.IO) {
+            try {
+                val retriever = MediaMetadataRetriever()
+                retriever.setDataSource(context, Uri.parse(path))
+                val bitmap = retriever.getFrameAtTime(0)
+                retriever.release()
+                bitmap
+            } catch (_: Exception) { null }
+        }
+    }
     Box(Modifier.size(154.dp).clip(CircleShape).background(Color(0xFF263746)).border(2.dp,Color.White.copy(alpha=.35f),CircleShape).clickable(onClick=onPlay),contentAlignment=Alignment.Center) {
-        Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            Icon(Icons.Default.PlayCircleFilled,null,tint=White,modifier=Modifier.size(42.dp))
-            Text("Видеокружок",color=White,fontSize=12.sp,fontWeight=FontWeight.Medium)
-            Text("Нажмите для просмотра",color=White.copy(alpha=.7f),fontSize=9.sp)
+        if (frame != null) androidx.compose.foundation.Image(frame!!.asImageBitmap(),contentDescription="Кадр видеосообщения",modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha=.48f)),contentAlignment=Alignment.Center) {
+            Icon(Icons.Default.PlayArrow,null,tint=White,modifier=Modifier.size(30.dp))
         }
     }
 }
