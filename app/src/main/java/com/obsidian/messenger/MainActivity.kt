@@ -1,16 +1,17 @@
 package com.obsidian.messenger
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -21,78 +22,365 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.platform.LocalContext
 
-private val Bg=Color(0xFF17232E); private val Panel=Color(0xFF202D39); private val Raised=Color(0xFF293B4A); private val Blue=Color(0xFF55B8F4); private val Muted=Color(0xFF8293A1); private val White=Color(0xFFF2F5F7); private val Green=Color(0xFF42C66B)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=android.graphics.Color.rgb(23,35,46);window.navigationBarColor=android.graphics.Color.rgb(23,35,46);setContent{App()}}}
-private data class Chat(val id:Int,val name:String,val preview:String,val time:String,val avatar:String,val unread:Int=0,val online:Boolean=false,val muted:Boolean=false)
-private data class Contact(val name:String,val status:String,val avatar:String,val online:Boolean=false)
-private data class Msg(val text:String,val mine:Boolean,val time:String)
+private val Ink = Color(0xFF0D1116)
+private val Base = Color(0xFF111820)
+private val Surface = Color(0xFF19232D)
+private val Elevated = Color(0xFF202C37)
+private val Edge = Color(0xFF34414D)
+private val Platinum = Color(0xFFC5CED6)
+private val White = Color(0xFFF3F5F7)
+private val Muted = Color(0xFF8996A2)
+private val Accent = Color(0xFF9BB8C8)
+private val Online = Color(0xFF79B99B)
 
-@Composable private fun App(){
- var tab by remember{mutableStateOf("Чаты")}; var active by remember{mutableStateOf<Chat?>(null)}; var search by remember{mutableStateOf("")}; var contactSearch by remember{mutableStateOf("")}; var folder by remember{mutableStateOf("Все чаты")}
- var name by remember{mutableStateOf("Ваше имя")}; var nick by remember{mutableStateOf("@obsidian_user")}; var about by remember{mutableStateOf("В Obsidian")}; var dialog by remember{mutableStateOf<String?>(null)}; var edit by remember{mutableStateOf(false)}
- var dn by remember{mutableStateOf(name)}; var du by remember{mutableStateOf(nick)}; var da by remember{mutableStateOf(about)}
- val chats=remember{mutableStateListOf(Chat(1,"Влад","А чёрный экран в начале видео — это п…","01:58","ВЛ",57,true),Chat(2,"Nuar Chat",": Не банит?","21:39","NC",5038,false,true),Chat(3,"Zenin Internal Paid","📎 Config / Конфиги, новости и чат","21:36","Z",4,false,true),Chat(4,"Чат поддержки","💬 Новое сообщение в чате поддержки…","12 нояб.","ЧА"),Chat(5,"Финнинг ботик","📎 Тыловая камера","11 нояб.","ФИ"),Chat(6,"Королевский Министратор","Доставку жду","Вчера","КМ"),Chat(7,"Глеб","Привет!","Пн","Г",0,true))}
- val contacts=listOf(Contact("??????","был(а) 01.11.25 в 20:14","?"),Contact(". 🦀","в сети",".",true),Contact(".","был(а) в 20:16","."),Contact("...","был(а) 18 окт. в 12:55","…"),Contact("••;,,","был(а) недавно","•"),Contact("+79088389502","был(а) 20 сент. в 03:07","+"),Contact("+79658687971","был(а) 28 авг. в 17:23","+"),Contact("8 922 677-59-89","был(а) вчера в 14:20","8"),Contact("Абдуллох","был(а) недавно","А"))
- val threads=remember{mutableStateMapOf<Int,MutableList<Msg>>()}
- if(active!=null){val c=active!!;val list=threads.getOrPut(c.id){mutableStateListOf(Msg(c.preview,false,c.time))};var draft by remember(c.id){mutableStateOf("")}
- Column(Modifier.fillMaxSize().background(Bg)){
- Row(Modifier.fillMaxWidth().background(Panel).padding(6.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={active=null}){Icon(Icons.Default.ArrowBack,null,tint=White)};Avatar(c.avatar,Modifier.size(42.dp),c.online);Column(Modifier.weight(1f).padding(start=10.dp)){Text(c.name,color=White,fontWeight=FontWeight.SemiBold,fontSize=17.sp);Text(if(c.online)"в сети" else "был(а) недавно",color=Muted,fontSize=12.sp)};IconButton(onClick={dialog="Звонки"}){Icon(Icons.Default.Call,null,tint=White)};IconButton(onClick={dialog="Информация о чате"}){Icon(Icons.Default.MoreVert,null,tint=White)}}
- Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){Text("СЕГОДНЯ",Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).background(Panel).padding(8.dp),color=Muted,fontSize=11.sp);list.forEach{m->Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.mine)Arrangement.End else Arrangement.Start){Column(Modifier.widthIn(max=300.dp).clip(RoundedCornerShape(17.dp)).background(if(m.mine)Raised else Panel).padding(13.dp)){Text(m.text,color=White,fontSize=15.sp);Text(m.time,color=Muted,fontSize=10.sp,modifier=Modifier.align(Alignment.End))}}}}
- Row(Modifier.fillMaxWidth().background(Panel).padding(7.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={dialog="Вложения"}){Icon(Icons.Default.AttachFile,null,tint=Muted)};BasicTextField(draft,{draft=it},Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(Raised).padding(14.dp),textStyle=androidx.compose.ui.text.TextStyle(color=White),decorationBox={inner->if(draft.isEmpty())Text("Сообщение",color=Muted);inner()});IconButton(onClick={if(draft.isNotBlank()){list.add(Msg(draft,true,"сейчас"));draft=""}}){Icon(Icons.Default.Send,null,tint=Blue)}}
- }
- }else{
- Scaffold(containerColor=Bg,bottomBar={NavigationBar(containerColor=Panel){listOf("Чаты" to Icons.Default.ChatBubble,"Контакты" to Icons.Default.Person,"Настройки" to Icons.Default.Settings,"Профиль" to Icons.Default.AccountCircle).forEach{(label,icon)->NavigationBarItem(selected=tab==label,onClick={tab=label},icon={Icon(icon,null)},label={Text(label,fontSize=10.sp,fontWeight=FontWeight.SemiBold)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Blue,selectedTextColor=Blue,indicatorColor=Raised,unselectedIconColor=White,unselectedTextColor=White))}}}){pad->Column(Modifier.fillMaxSize().padding(pad).background(Bg)){when(tab){
- "Чаты"->{
- Row(Modifier.fillMaxWidth().padding(start=20.dp,end=12.dp,top=12.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically){Avatar("✦",Modifier.size(46.dp),true);Text("Obsidian",Modifier.padding(start=12.dp),color=White,fontSize=26.sp,fontWeight=FontWeight.Bold)};IconButton(onClick={dialog="Меню"}){Icon(Icons.Default.MoreVert,null,tint=White)}}
- Search(search,{search=it},"Поиск чатов",Modifier.padding(horizontal=18.dp));Spacer(Modifier.height(10.dp))
- Row(Modifier.fillMaxWidth().padding(horizontal=18.dp).clip(CircleShape).background(Panel).padding(5.dp)){listOf("Все чаты","Новые","Лакибир").forEachIndexed{i,s->Box(Modifier.weight(1f).clip(CircleShape).background(if(folder==s)Raised else Color.Transparent).clickable{folder=s}.padding(vertical=10.dp),contentAlignment=Alignment.Center){Text(s+"  "+listOf("278","716","4")[i],color=if(folder==s)Blue else Muted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}}
- LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=16.dp,vertical=7.dp)){
- item{Row(Modifier.fillMaxWidth().clickable{dialog="Архив чатов"}.padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(66.dp).clip(CircleShape).background(Raised),contentAlignment=Alignment.Center){Icon(Icons.Default.Archive,null,tint=White,modifier=Modifier.size(27.dp))};Column(Modifier.weight(1f).padding(start=14.dp)){Text("Архив чатов",color=White,fontSize=17.sp,fontWeight=FontWeight.SemiBold);Text("Православный Community Чат…",color=Muted,maxLines=1,overflow=TextOverflow.Ellipsis)};BadgeCount("57")}}
- items(chats.filter{it.name.contains(search,true)||it.preview.contains(search,true)}){c->Row(Modifier.fillMaxWidth().clickable{active=c}.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){Avatar(c.avatar,Modifier.size(62.dp),c.online);Column(Modifier.weight(1f).padding(start=13.dp)){Row(verticalAlignment=Alignment.CenterVertically){Text(c.name,color=White,fontSize=17.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,fill=false));if(c.muted)Icon(Icons.Default.VolumeOff,null,tint=Muted,modifier=Modifier.size(14.dp))};Spacer(Modifier.height(5.dp));Text(c.preview,color=Muted,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis)};Column(horizontalAlignment=Alignment.End){Text(c.time,color=Muted,fontSize=11.sp);if(c.unread>0){Spacer(Modifier.height(7.dp));BadgeCount(c.unread.toString())}}}}
- }
- Box(Modifier.fillMaxWidth().padding(end=20.dp,bottom=7.dp),contentAlignment=Alignment.CenterEnd){FloatingActionButton(onClick={dialog="Новое сообщение"},containerColor=Blue){Icon(Icons.Default.Edit,null,tint=White)}}
- }
- "Контакты"->{
- Row(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=16.dp),verticalAlignment=Alignment.CenterVertically){Text("Контакты",Modifier.weight(1f),color=White,fontSize=26.sp,fontWeight=FontWeight.Bold);IconButton(onClick={}){Icon(Icons.Default.Search,null,tint=White)};IconButton(onClick={dialog="Сортировка контактов"}){Icon(Icons.Default.Sort,null,tint=White)}}
- Search(contactSearch,{contactSearch=it},"Поиск контактов",Modifier.padding(horizontal=18.dp))
- Column(Modifier.padding(18.dp).clip(RoundedCornerShape(22.dp)).background(Panel).padding(15.dp)){Action(Icons.Default.PersonAdd,"Пригласить друзей",Blue){dialog="Пригласить друзей"};Action(Icons.Default.Call,"Недавние звонки",Green){dialog="Недавние звонки"}}
- Text("По алфавиту",Modifier.padding(start=24.dp,bottom=7.dp),color=Blue,fontWeight=FontWeight.SemiBold)
- LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=25.dp)){items(contacts.filter{it.name.contains(contactSearch,true)}){c->Row(Modifier.fillMaxWidth().clickable{active=Chat(100+c.name.hashCode(),c.name,"","сейчас",c.avatar,0,c.online)}.padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically){Text(c.name.take(1).uppercase(),Modifier.width(38.dp),color=Muted);Avatar(c.avatar,Modifier.size(58.dp),c.online);Column(Modifier.padding(start=14.dp)){Text(c.name,color=White,fontSize=17.sp,fontWeight=FontWeight.SemiBold);Text(c.status,color=if(c.online)Blue else Muted,fontSize=13.sp)}}}}
- Box(Modifier.fillMaxWidth().padding(end=20.dp,bottom=7.dp),contentAlignment=Alignment.CenterEnd){FloatingActionButton(onClick={dialog="Добавить контакт"},containerColor=Blue){Icon(Icons.Default.PersonAdd,null,tint=White)}}
- }
- "Настройки"->Settings{dialog=it}
- else->Profile(name,nick,about,{edit=true},{dialog=it})
- }}}
- }
- if(edit)AlertDialog(onDismissRequest={edit=false},containerColor=Panel,title={Text("Изменить профиль",color=White)},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Input("Имя",dn){dn=it};Input("Имя пользователя",du){du=it};Input("О себе",da){da=it}}},confirmButton={TextButton(onClick={name=dn;nick=du;about=da;edit=false}){Text("Сохранить",color=Blue)}},dismissButton={TextButton(onClick={edit=false}){Text("Отмена",color=Muted)}})
- if(dialog!=null)AlertDialog(onDismissRequest={dialog=null},containerColor=Panel,title={Text(dialog!!,color=White)},text={Text(when(dialog){"Архив чатов"->"Архивированные переписки будут отображаться здесь.";"Новое сообщение"->"Выберите контакт во вкладке «Контакты», чтобы начать диалог.";"Добавить контакт"->"Добавление контактов пока доступно в демонстрационном режиме.";else->"Экран подготовлен. Для реальной работы этой функции потребуется подключение серверной части."},color=Muted)},confirmButton={TextButton(onClick={dialog=null}){Text("Понятно",color=Blue)}})
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(13, 17, 22)
+        window.navigationBarColor = android.graphics.Color.rgb(13, 17, 22)
+        window.decorView.systemUiVisibility = 0
+        setContent { ObsidianApp() }
+    }
 }
 
-@Composable private fun Settings(open:(String)->Unit){Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){
- Row(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=16.dp),verticalAlignment=Alignment.CenterVertically){Text("Настройки",Modifier.weight(1f),color=White,fontSize=26.sp,fontWeight=FontWeight.Bold);IconButton(onClick={open("Поиск настроек")}){Icon(Icons.Default.Search,null,tint=White)};IconButton(onClick={open("Меню")}){Icon(Icons.Default.MoreVert,null,tint=White)}}
- Column(Modifier.padding(horizontal=18.dp).clip(RoundedCornerShape(22.dp)).background(Panel).padding(vertical=7.dp)){
- Setting(Icons.Default.AccountCircle,"Аккаунт","Номер, имя пользователя, «О себе»",Color(0xFF2196E3),open);Setting(Icons.Default.Chat,"Настройки чатов","Обои, ночной режим, анимации",Color(0xFFFFA726),open);Setting(Icons.Default.VpnKey,"Конфиденциальность","Время захода, устройства, ключи доступа",Green,open);Setting(Icons.Default.Notifications,"Уведомления","Звуки, звонки, счётчик сообщений",Color(0xFFE94B64),open);Setting(Icons.Default.PieChart,"Данные и память","Настройки загрузки медиафайлов",Color(0xFF448AFF),open);Setting(Icons.Default.Folder,"Папки с чатами","Сортировка чатов по папкам",Color(0xFF18A9E8),open);Setting(Icons.Default.Devices,"Устройства","Управление активными сеансами",Color(0xFF27B6C7),open);Setting(Icons.Default.BatteryChargingFull,"Энергосбережение","Экономия энергии при низком заряде",Color(0xFFFF8B32),open);Setting(Icons.Default.Language,"Язык","Русский",Color(0xFFB05BE7),open)}
- Spacer(Modifier.height(14.dp));Column(Modifier.padding(horizontal=18.dp).clip(RoundedCornerShape(22.dp)).background(Panel).padding(vertical=7.dp)){Setting(Icons.Default.Star,"Obsidian Premium","Расширенные возможности",Color(0xFF9A63ED),open);Setting(Icons.Default.CardGiftcard,"Подарки","Подарки и оформление профиля",Color(0xFFFFA726),open)}
- Spacer(Modifier.height(14.dp));Column(Modifier.padding(horizontal=18.dp).clip(RoundedCornerShape(22.dp)).background(Panel).padding(vertical=7.dp)){Text("Помощь",Modifier.padding(start=18.dp,top=12.dp),color=Blue,fontWeight=FontWeight.SemiBold);Setting(Icons.Default.ChatBubble,"Задать вопрос","Связаться с поддержкой",Color(0xFFFFA726),open);Setting(Icons.Default.Help,"Вопросы об Obsidian","Ответы и инструкции",Color(0xFF2196E3),open);Setting(Icons.Default.Lightbulb,"Возможности Obsidian","Что умеет приложение",Color(0xFFB05BE7),open);Setting(Icons.Default.VerifiedUser,"Политика конфиденциальности","Документы приложения",Green,open)}
- Text("Obsidian для Android · версия 0.2.0 Preview",Modifier.fillMaxWidth().padding(20.dp),color=Muted,fontSize=11.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-}}
-@Composable private fun Profile(name:String,nick:String,about:String,edit:()->Unit,open:(String)->Unit){Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=18.dp)){
- Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.End){IconButton(onClick={open("Меню профиля")}){Icon(Icons.Default.MoreVert,null,tint=White)}}
- Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){Avatar("•",Modifier.size(142.dp));Box(Modifier.align(Alignment.BottomCenter).offset(x=55.dp,y=(-2).dp).size(40.dp).clip(CircleShape).background(Blue).clickable{open("Фото профиля")},contentAlignment=Alignment.Center){Icon(Icons.Default.CameraAlt,null,tint=White)}}
- Spacer(Modifier.height(20.dp));Text(name,Modifier.fillMaxWidth(),color=White,fontSize=24.sp,fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center);Text("•",Modifier.fillMaxWidth(),color=Blue,textAlign=androidx.compose.ui.text.style.TextAlign.Center);Text("Obsidian ID · 0000 0000",Modifier.fillMaxWidth(),color=Muted,fontSize=13.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
- Spacer(Modifier.height(22.dp));Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){ProfileAction(Icons.Default.PhotoCamera,"Выбрать фото"){open("Фото профиля")};ProfileAction(Icons.Default.Edit,"Изменить",edit);ProfileAction(Icons.Default.Settings,"Настройки"){open("Настройки профиля")}}
- Spacer(Modifier.height(18.dp));Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel).padding(18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){Field("+7 (000) 000-00-00","Телефон");Field(about,"О себе");Field(nick,"Имя пользователя");Field("Не указана","День рождения")}
- Spacer(Modifier.height(18.dp));Row(Modifier.fillMaxWidth().clip(CircleShape).background(Panel).padding(5.dp),horizontalArrangement=Arrangement.SpaceEvenly){listOf("Публикации","Архив публикаций","Подарки").forEach{Text(it,Modifier.clickable{open(it)}.padding(9.dp),color=if(it=="Публикации")Blue else Muted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}
- Spacer(Modifier.height(24.dp));Text("Публикаций пока нет…",Modifier.fillMaxWidth(),color=White,fontSize=21.sp,fontWeight=FontWeight.Bold,textAlign=androidx.compose.ui.text.style.TextAlign.Center);Text("Публикуйте фотографии и видео в своём профиле",Modifier.fillMaxWidth().padding(top=10.dp),color=Muted,fontSize=14.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center);Spacer(Modifier.height(30.dp));Button(onClick={open("Добавить публикацию")},modifier=Modifier.align(Alignment.CenterHorizontally),colors=ButtonDefaults.buttonColors(containerColor=Blue)){Icon(Icons.Default.CameraAlt,null);Spacer(Modifier.width(8.dp));Text("Добавить")};Spacer(Modifier.height(24.dp))
-}}
-@Composable private fun Search(value:String,change:(String)->Unit,hint:String,modifier:Modifier=Modifier){Row(modifier.fillMaxWidth().clip(CircleShape).background(Panel).padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Search,null,tint=Muted);Spacer(Modifier.width(13.dp));BasicTextField(value,change,Modifier.weight(1f),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=White,fontSize=15.sp),decorationBox={inner->if(value.isEmpty())Text(hint,color=Muted,fontSize=15.sp);inner()})}}
-@Composable private fun Avatar(label:String,modifier:Modifier=Modifier.size(48.dp),online:Boolean=false){Box(modifier.clip(CircleShape).background(Color(0xFF344D60)),contentAlignment=Alignment.Center){Text(label,color=White,fontWeight=FontWeight.Bold,fontSize=if(label.length>2)12.sp else 20.sp);if(online)Box(Modifier.align(Alignment.BottomEnd).padding(2.dp).size(12.dp).clip(CircleShape).background(Green).border(2.dp,Bg,CircleShape))}}
-@Composable private fun BadgeCount(v:String){Box(Modifier.defaultMinSize(minWidth=23.dp,minHeight=22.dp).clip(CircleShape).background(Raised).padding(horizontal=6.dp,vertical=3.dp),contentAlignment=Alignment.Center){Text(v,color=White,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1)}}
-@Composable private fun Action(icon:ImageVector,title:String,color:Color,onClick:()->Unit){Row(Modifier.fillMaxWidth().clickable(onClick=onClick).padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(color),contentAlignment=Alignment.Center){Icon(icon,null,tint=White)};Text(title,Modifier.padding(start=14.dp),color=White,fontSize=17.sp)}}
-@Composable private fun Setting(icon:ImageVector,title:String,sub:String,color:Color,open:(String)->Unit){Row(Modifier.fillMaxWidth().clickable{open(title)}.padding(horizontal=16.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(color),contentAlignment=Alignment.Center){Icon(icon,null,tint=White,modifier=Modifier.size(23.dp))};Column(Modifier.weight(1f).padding(start=14.dp)){Text(title,color=White,fontSize=16.sp);Text(sub,color=Muted,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)};Icon(Icons.Default.ChevronRight,null,tint=Muted)}}
-@Composable private fun RowScope.ProfileAction(icon:ImageVector,title:String,onClick:()->Unit){Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Raised).clickable(onClick=onClick).padding(vertical=15.dp),horizontalAlignment=Alignment.CenterHorizontally){Icon(icon,null,tint=White,modifier=Modifier.size(24.dp));Spacer(Modifier.height(7.dp));Text(title,color=White,fontSize=12.sp,fontWeight=FontWeight.SemiBold)}}
-@Composable private fun Field(value:String,label:String){Column{Text(value,color=White,fontSize=17.sp);Spacer(Modifier.height(5.dp));Text(label,color=Muted,fontSize=13.sp)}}
-@Composable private fun Input(label:String,value:String,onChange:(String)->Unit){Column{Text(label,color=Muted,fontSize=12.sp);OutlinedTextField(value,onChange,singleLine=true,modifier=Modifier.fillMaxWidth(),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedBorderColor=Blue,unfocusedBorderColor=Muted))}}
+private data class ChatItem(val id:Int, val name:String, val preview:String, val time:String, val avatar:String, val unread:Int=0, val online:Boolean=false, val muted:Boolean=false)
+private data class ContactItem(val name:String, val status:String, val avatar:String, val online:Boolean=false)
+private data class MessageItem(val text:String, val mine:Boolean, val time:String)
+
+@Composable
+private fun ObsidianApp() {
+    var tab by remember { mutableStateOf("Чаты") }
+    var selectedChat by remember { mutableStateOf<ChatItem?>(null) }
+    var search by remember { mutableStateOf("") }
+    var contactSearch by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("Ваше имя") }
+    var nick by remember { mutableStateOf("@obsidian_user") }
+    var about by remember { mutableStateOf("В Obsidian") }
+    var showEdit by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    var draftName by remember { mutableStateOf(name) }
+    var draftNick by remember { mutableStateOf(nick) }
+    var draftAbout by remember { mutableStateOf(about) }
+    val chats = remember { mutableStateListOf(
+        ChatItem(1,"Влад","А чёрный экран в начале видео — это…","01:58","В",57,true),
+        ChatItem(2,"Nuar Chat","Не банит?","21:39","N",5038,false,true),
+        ChatItem(3,"Zenin Internal Paid","Config / Конфиги, новости и чат","21:36","Z",4,false,true),
+        ChatItem(4,"Чат поддержки","Новое сообщение в чате поддержки","12 нояб.","ЧП"),
+        ChatItem(5,"Финнинг ботик","Тыловая камера","11 нояб.","ФБ"),
+        ChatItem(6,"Королевский Министратор","Доставку жду","Вчера","КМ"),
+        ChatItem(7,"Глеб","Привет!","Пн","Г",0,true)
+    ) }
+    val contacts = remember { listOf(
+        ContactItem("Александр","в сети","А",true),
+        ContactItem("Абдуллох","был(а) недавно","А"),
+        ContactItem("Влад","был(а) сегодня в 20:16","В"),
+        ContactItem("Глеб","был(а) недавно","Г"),
+        ContactItem("Дмитрий","был(а) вчера в 14:20","Д"),
+        ContactItem("Максим","был(а) 20 сент. в 03:07","М"),
+        ContactItem("Никита","в сети","Н",true)
+    ) }
+    val messages = remember { mutableStateMapOf<Int, MutableList<MessageItem>>() }
+
+    if (selectedChat != null) {
+        val chat = selectedChat!!
+        val thread = messages.getOrPut(chat.id) { mutableStateListOf(MessageItem(chat.preview,false,chat.time)) }
+        var message by remember(chat.id) { mutableStateOf("") }
+        Column(Modifier.fillMaxSize().background(Base)) {
+            Row(Modifier.fillMaxWidth().background(Surface).padding(horizontal=8.dp, vertical=8.dp), verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick={selectedChat=null}) { Icon(Icons.Default.ArrowBack,null,tint=White) }
+                Avatar(chat.avatar, Modifier.size(42.dp), chat.online)
+                Column(Modifier.weight(1f).padding(start=12.dp)) {
+                    Text(chat.name,color=White,fontSize=16.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(if(chat.online) "в сети" else "был(а) недавно",color=if(chat.online) Online else Muted,fontSize=12.sp)
+                }
+                IconButton(onClick={dialog="Звонки"}) { Icon(Icons.Default.Call,null,tint=Platinum) }
+                IconButton(onClick={dialog="Информация о чате"}) { Icon(Icons.Default.MoreHoriz,null,tint=Platinum) }
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text("СЕГОДНЯ",Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).background(Surface).padding(horizontal=12.dp,vertical=6.dp),color=Muted,fontSize=10.sp,letterSpacing=1.sp)
+                thread.forEach { item ->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(item.mine) Arrangement.End else Arrangement.Start) {
+                        Column(Modifier.widthIn(max=300.dp).clip(RoundedCornerShape(18.dp)).background(if(item.mine) Color(0xFF2A3A46) else Surface).border(1.dp,Edge.copy(alpha=.45f),RoundedCornerShape(18.dp)).padding(horizontal=14.dp,vertical=10.dp)) {
+                            Text(item.text,color=White,fontSize=15.sp)
+                            Text(item.time,color=Muted,fontSize=10.sp,modifier=Modifier.align(Alignment.End))
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().background(Surface).navigationBarsPadding().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick={dialog="Вложения"}) { Icon(Icons.Default.Add,null,tint=Muted) }
+                BasicTextField(message,{message=it},Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(Elevated).padding(horizontal=16.dp,vertical=13.dp),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=White,fontSize=15.sp),decorationBox={inner->if(message.isEmpty()) Text("Сообщение",color=Muted);inner()})
+                IconButton(onClick={if(message.isNotBlank()){thread.add(MessageItem(message,true,"сейчас"));message=""}}) { Icon(Icons.Default.Send,null,tint=Accent) }
+            }
+        }
+    } else {
+        Scaffold(
+            containerColor=Base,
+            bottomBar={ PremiumNavigation(tab){tab=it} }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).background(Base).animateContentSize()) {
+                when(tab) {
+                    "Чаты" -> ChatsScreen(chats,search,{search=it},{selectedChat=it},{dialog=it})
+                    "Контакты" -> ContactsScreen(contacts,contactSearch,{contactSearch=it},{ selectedChat=ChatItem(100+it.name.hashCode(),it.name,"","сейчас",it.avatar,0,it.online) },{dialog=it})
+                    "Настройки" -> SettingsScreen { dialog=it }
+                    else -> ProfileScreen(name,nick,about,{draftName=name;draftNick=nick;draftAbout=about;showEdit=true},{dialog=it})
+                }
+            }
+        }
+    }
+
+    if(showEdit) AlertDialog(
+        onDismissRequest={showEdit=false},containerColor=Elevated,
+        title={Text("Редактировать профиль",color=White)},
+        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){InputField("Ваше имя",draftName){draftName=it};InputField("Obsidian ID / username",draftNick){draftNick=it};InputField("О себе",draftAbout){draftAbout=it}}},
+        confirmButton={TextButton(onClick={name=draftName;nick=draftNick;about=draftAbout;showEdit=false}){Text("Сохранить",color=Accent)}},
+        dismissButton={TextButton(onClick={showEdit=false}){Text("Отмена",color=Muted)}}
+    )
+    if(dialog!=null) AlertDialog(
+        onDismissRequest={dialog=null},containerColor=Elevated,
+        title={Text(dialog!!,color=White)},
+        text={Text("Этот раздел подготовлен в интерфейсе. Для синхронизации и реальной работы функции потребуется серверная часть Obsidian.",color=Muted)},
+        confirmButton={TextButton(onClick={dialog=null}){Text("Понятно",color=Accent)}}
+    )
+}
+
+@Composable
+private fun ChatsScreen(chats:List<ChatItem>,search:String,onSearch:(String)->Unit,onOpen:(ChatItem)->Unit,onAction:(String)->Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start=22.dp,end=14.dp,top=14.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("OBSIDIAN",color=Muted,fontSize=10.sp,letterSpacing=3.sp,fontWeight=FontWeight.SemiBold)
+                Text("Сообщения",color=White,fontSize=27.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp)
+            }
+            IconButton(onClick={onAction("Новое сообщение")}) { Icon(Icons.Default.EditNote,null,tint=Platinum,modifier=Modifier.size(25.dp)) }
+            IconButton(onClick={onAction("Меню")}) { Icon(Icons.Default.MoreVert,null,tint=Platinum) }
+        }
+        SearchField(search,onSearch,"Поиск по диалогам",Modifier.padding(horizontal=18.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(20.dp)) {
+            Text("Все",color=White,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
+            Text("Непрочитанные  4",color=Muted,fontSize=13.sp)
+            Text("Личные",color=Muted,fontSize=13.sp)
+            Text("Группы",color=Muted,fontSize=13.sp)
+        }
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=18.dp,vertical=4.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth().clickable{onAction("Архив")}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Box(Modifier.size(54.dp).clip(CircleShape).background(Elevated),contentAlignment=Alignment.Center){Icon(Icons.Default.Archive,null,tint=Platinum)}
+                    Column(Modifier.weight(1f).padding(start=14.dp)) { Text("Архив",color=White,fontSize=16.sp,fontWeight=FontWeight.Medium);Text("Сохранённые диалоги",color=Muted,fontSize=12.sp) }
+                    Text("03",color=Muted,fontSize=11.sp)
+                }
+                DividerLine()
+            }
+            items(chats.filter{it.name.contains(search,true)||it.preview.contains(search,true)},key={it.id}) { chat ->
+                Row(Modifier.fillMaxWidth().clickable{onOpen(chat)}.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Avatar(chat.avatar,Modifier.size(56.dp),chat.online)
+                    Column(Modifier.weight(1f).padding(start=13.dp,end=8.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text(chat.name,color=White,fontSize=16.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f,fill=false))
+                            if(chat.muted) { Spacer(Modifier.width(5.dp));Icon(Icons.Default.VolumeOff,null,tint=Muted,modifier=Modifier.size(13.dp)) }
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Text(chat.preview,color=Muted,fontSize=13.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
+                    Column(horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                        Text(chat.time,color=Muted,fontSize=11.sp,fontFamily=FontFamily.Monospace)
+                        if(chat.unread>0) CountPill(chat.unread.toString())
+                    }
+                }
+                DividerLine()
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),horizontalArrangement=Arrangement.End) {
+            Text("＋  Новое сообщение",Modifier.clip(RoundedCornerShape(30.dp)).background(Elevated).border(1.dp,Edge,RoundedCornerShape(30.dp)).clickable{onAction("Новое сообщение")}.padding(horizontal=18.dp,vertical=12.dp),color=White,fontSize=13.sp,fontWeight=FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun ContactsScreen(contacts:List<ContactItem>,search:String,onSearch:(String)->Unit,onOpen:(ContactItem)->Unit,onAction:(String)->Unit) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Контакты","ЛЮДИ И СВЯЗИ")
+        SearchField(search,onSearch,"Найти контакт",Modifier.padding(horizontal=18.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            QuickAction("＋","Пригласить друзей",Modifier.weight(1f)){onAction("Пригласить друзей")}
+            QuickAction("↗","Недавние звонки",Modifier.weight(1f)){onAction("Недавние звонки")}
+        }
+        Text("КОНТАКТЫ  ·  ПО АЛФАВИТУ",Modifier.padding(start=22.dp,top=6.dp,bottom=8.dp),color=Muted,fontSize=10.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.SemiBold)
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=20.dp,vertical=4.dp)) {
+            items(contacts.filter{it.name.contains(search,true)},key={it.name}) { contact ->
+                Row(Modifier.fillMaxWidth().clickable{onOpen(contact)}.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Avatar(contact.avatar,Modifier.size(48.dp),contact.online)
+                    Column(Modifier.weight(1f).padding(start=13.dp)) {
+                        Text(contact.name,color=White,fontSize=15.sp,fontWeight=FontWeight.Medium)
+                        Text(contact.status,color=if(contact.online)Online else Muted,fontSize=12.sp)
+                    }
+                    Icon(Icons.Default.ChevronRight,null,tint=Muted,modifier=Modifier.size(18.dp))
+                }
+                DividerLine()
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.End) {
+            Text("＋  Добавить контакт",Modifier.clip(RoundedCornerShape(30.dp)).background(Elevated).clickable{onAction("Добавить контакт")}.padding(horizontal=18.dp,vertical=12.dp),color=White,fontSize=13.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(open:(String)->Unit) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Настройки","ПАРАМЕТРЫ OBSIDIAN")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+            SettingsGroup("АККАУНТ") { SettingRow(Icons.Default.PersonOutline,"Аккаунт","Имя, номер, Obsidian ID",open) }
+            SettingsGroup("ЧАТЫ И ВНЕШНИЙ ВИД") {
+                SettingRow(Icons.Default.ChatBubbleOutline,"Настройки чатов","Темы, фон и поведение",open)
+                SettingRow(Icons.Default.FolderOpen,"Папки и сортировка","Организация диалогов",open)
+            }
+            SettingsGroup("КОНФИДЕНЦИАЛЬНОСТЬ И БЕЗОПАСНОСТЬ") {
+                SettingRow(Icons.Default.Shield,"Конфиденциальность","Видимость и доступ",open)
+                SettingRow(Icons.Default.Key,"Ключи доступа","PIN и биометрия",open)
+                SettingRow(Icons.Default.Devices,"Устройства и сеансы","Активные подключения",open)
+            }
+            SettingsGroup("УВЕДОМЛЕНИЯ И ФОКУС") { SettingRow(Icons.Default.NotificationsNone,"Уведомления","Звуки, вибрация и режим фокуса",open) }
+            SettingsGroup("ДАННЫЕ И КЭШ") { SettingRow(Icons.Default.Storage,"Данные и память","Медиазагрузка и очистка кэша",open) }
+            SettingsGroup("ЯЗЫК") { SettingRow(Icons.Default.Language,"Язык приложения","Русский",open) }
+            SettingsGroup("OBSIDIAN PRIVILEGE") { SettingRow(Icons.Default.AutoAwesome,"Obsidian Privilege","Расширенные возможности",open) }
+            SettingsGroup("ПОДДЕРЖКА") {
+                SettingRow(Icons.Default.SupportAgent,"Центр поддержки","Помощь и обратная связь",open)
+                SettingRow(Icons.Default.Policy,"Документы и политика","Условия и конфиденциальность",open)
+            }
+            Text("OBSIDIAN  ·  0.3.0 PREVIEW",Modifier.fillMaxWidth().padding(vertical=14.dp),color=Muted,fontSize=10.sp,textAlign=TextAlign.Center,letterSpacing=1.4.sp)
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(name:String,nick:String,about:String,onEdit:()->Unit,onAction:(String)->Unit) {
+    var section by remember { mutableStateOf("Публикации") }
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader("Профиль","ЛИЧНОЕ ПРОСТРАНСТВО")
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(14.dp))
+            Box(contentAlignment=Alignment.BottomEnd) {
+                Box(Modifier.size(116.dp).clip(CircleShape).background(Elevated).border(1.dp,Edge,CircleShape),contentAlignment=Alignment.Center) {
+                    Text(initials(name),color=Platinum,fontSize=34.sp,fontWeight=FontWeight.Light)
+                }
+                Box(Modifier.size(34.dp).clip(CircleShape).background(Accent).border(3.dp,Base,CircleShape).clickable{onAction("Фото профиля")},contentAlignment=Alignment.Center) {
+                    Icon(Icons.Default.CameraAlt,null,tint=Ink,modifier=Modifier.size(17.dp))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(name,color=White,fontSize=23.sp,fontWeight=FontWeight.SemiBold)
+            Text("OBSIDIAN ID  ·  0000 0000",Modifier.padding(top=5.dp),color=Muted,fontSize=10.sp,letterSpacing=1.3.sp)
+            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                ProfileButton("Фото","Фото профиля",Modifier.weight(1f)){onAction("Фото профиля")}
+                ProfileButton("Изменить","Редактировать",Modifier.weight(1f),onEdit)
+                ProfileButton("Параметры","Настройки профиля",Modifier.weight(1f)){onAction("Настройки профиля")}
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.6f),RoundedCornerShape(20.dp)).padding(17.dp),verticalArrangement=Arrangement.spacedBy(15.dp)) {
+                ProfileField("ВАШЕ ИМЯ",name)
+                ProfileField("OBSIDIAN ID",nick)
+                ProfileField("ТЕЛЕФОН","+7 (000) 000-00-00")
+                ProfileField("О СЕБЕ",about)
+                ProfileField("ДЕНЬ РОЖДЕНИЯ","Не указана")
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Surface).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                listOf("Публикации","Архив","Подарки").forEach { item ->
+                    val active = section==item
+                    Text(item,Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(if(active)Elevated else Color.Transparent).clickable{section=item}.padding(vertical=11.dp),color=if(active)White else Muted,fontSize=11.sp,fontWeight=if(active)FontWeight.SemiBold else FontWeight.Normal,textAlign=TextAlign.Center,maxLines=1)
+                }
+            }
+            Spacer(Modifier.height(26.dp))
+            Icon(Icons.Default.CollectionsBookmark,null,tint=Muted,modifier=Modifier.size(30.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(if(section=="Публикации")"Пока здесь тихо" else "Раздел пока пуст",color=White,fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+            Text(if(section=="Публикации")"Ваши публикации появятся здесь" else "Содержимое появится после добавления",Modifier.padding(top=6.dp,bottom=10.dp),color=Muted,fontSize=12.sp,textAlign=TextAlign.Center)
+            Text("＋  Добавить публикацию",Modifier.clip(RoundedCornerShape(30.dp)).background(Elevated).clickable{onAction("Добавить публикацию")}.padding(horizontal=18.dp,vertical=12.dp),color=White,fontSize=12.sp,fontWeight=FontWeight.Medium)
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable private fun PremiumNavigation(selected:String,onSelect:(String)->Unit) {
+    val items=listOf(Triple("Чаты",Icons.Default.ChatBubbleOutline,"01"),Triple("Контакты",Icons.Default.PeopleOutline,""),Triple("Настройки",Icons.Default.Tune,""),Triple("Профиль",Icons.Default.AccountCircle,""))
+    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(start=14.dp,end=14.dp,top=8.dp,bottom=8.dp).clip(RoundedCornerShape(22.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.65f),RoundedCornerShape(22.dp)).padding(horizontal=4.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+        items.forEach { (label,icon,count) ->
+            val active=selected==label
+            val tint by animateColorAsState(if(active)White else Muted,label)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable{onSelect(label)}.background(if(active)Elevated else Color.Transparent).padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Icon(icon,null,tint=tint,modifier=Modifier.size(21.dp))
+                Text(label,color=tint,fontSize=10.sp,fontWeight=if(active)FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+@Composable private fun ScreenHeader(title:String,kicker:String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=17.dp)) {
+        Text(kicker,color=Muted,fontSize=9.sp,letterSpacing=2.sp,fontWeight=FontWeight.SemiBold)
+        Text(title,color=White,fontSize=26.sp,fontWeight=FontWeight.SemiBold)
+    }
+}
+@Composable private fun SearchField(value:String,onChange:(String)->Unit,hint:String,modifier:Modifier=Modifier) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.6f),RoundedCornerShape(16.dp)).padding(horizontal=15.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+        Icon(Icons.Default.Search,null,tint=Muted,modifier=Modifier.size(19.dp)); Spacer(Modifier.width(11.dp))
+        BasicTextField(value,onChange,Modifier.weight(1f),singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=White,fontSize=14.sp),decorationBox={inner->if(value.isEmpty())Text(hint,color=Muted,fontSize=14.sp);inner()})
+    }
+}
+@Composable private fun Avatar(label:String,modifier:Modifier=Modifier.size(48.dp),online:Boolean=false) {
+    Box(modifier.clip(CircleShape).background(Color(0xFF293743)).border(1.dp,Edge.copy(alpha=.65f),CircleShape),contentAlignment=Alignment.Center) {
+        Text(label,color=Platinum,fontWeight=FontWeight.Medium,fontSize=if(label.length>1)14.sp else 20.sp)
+        if(online) Box(Modifier.align(Alignment.BottomEnd).padding(1.dp).size(11.dp).clip(CircleShape).background(Online).border(2.dp,Base,CircleShape))
+    }
+}
+@Composable private fun CountPill(value:String) { Text(value,Modifier.clip(RoundedCornerShape(8.dp)).background(Elevated).padding(horizontal=7.dp,vertical=3.dp),color=Platinum,fontSize=10.sp,fontFamily=FontFamily.Monospace) }
+@Composable private fun DividerLine() { Box(Modifier.fillMaxWidth().padding(start=68.dp).height(.5.dp).background(Edge.copy(alpha=.55f))) }
+@Composable private fun QuickAction(symbol:String,title:String,modifier:Modifier=Modifier,onClick:()->Unit) {
+    Row(modifier.clip(RoundedCornerShape(15.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.6f),RoundedCornerShape(15.dp)).clickable(onClick=onClick).padding(horizontal=12.dp,vertical=15.dp),verticalAlignment=Alignment.CenterVertically) {
+        Text(symbol,color=Platinum,fontSize=20.sp,fontWeight=FontWeight.Light); Text(title,Modifier.padding(start=9.dp),color=White,fontSize=12.sp,fontWeight=FontWeight.Medium,maxLines=2,overflow=TextOverflow.Ellipsis)
+    }
+}
+@Composable private fun SettingsGroup(title:String,content:@Composable ColumnScope.()->Unit) {
+    Column(verticalArrangement=Arrangement.spacedBy(0.dp)) {
+        Text(title,Modifier.padding(start=4.dp,bottom=8.dp),color=Muted,fontSize=9.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.55f),RoundedCornerShape(17.dp)).padding(horizontal=13.dp,vertical=4.dp),content=content)
+    }
+}
+@Composable private fun SettingRow(icon:ImageVector,title:String,subtitle:String,onOpen:(String)->Unit) {
+    Row(Modifier.fillMaxWidth().clickable{onOpen(title)}.padding(vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Elevated),contentAlignment=Alignment.Center){Icon(icon,null,tint=Platinum,modifier=Modifier.size(18.dp))}
+        Column(Modifier.weight(1f).padding(start=12.dp)) { Text(title,color=White,fontSize=14.sp,fontWeight=FontWeight.Medium);Text(subtitle,color=Muted,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis) }
+        Icon(Icons.Default.ChevronRight,null,tint=Muted,modifier=Modifier.size(17.dp))
+    }
+}
+@Composable private fun ProfileButton(label:String,action:String,modifier:Modifier=Modifier,onClick:()->Unit) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.65f),RoundedCornerShape(14.dp)).clickable(onClick=onClick).padding(vertical=12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        Text(label,color=White,fontSize=11.sp,fontWeight=FontWeight.Medium)
+        Text(action,color=Muted,fontSize=9.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
+@Composable private fun ProfileField(label:String,value:String) {
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text(label,color=Muted,fontSize=9.sp,letterSpacing=1.2.sp,fontWeight=FontWeight.SemiBold)
+        Text(value,color=White,fontSize=14.sp)
+    }
+}
+@Composable private fun InputField(label:String,value:String,onChange:(String)->Unit) {
+    Column {
+        Text(label,color=Muted,fontSize=11.sp)
+        OutlinedTextField(value,onChange,singleLine=true,modifier=Modifier.fillMaxWidth(),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedBorderColor=Accent,unfocusedBorderColor=Edge))
+    }
+}
+private fun initials(value:String):String {
+    val parts=value.trim().split(" ").filter{it.isNotBlank()}
+    return when { parts.isEmpty() -> "O"; parts.size==1 -> parts[0].take(1).uppercase(); else -> parts.take(2).joinToString(""){it.take(1).uppercase()} }
+}
