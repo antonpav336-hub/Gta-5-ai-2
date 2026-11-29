@@ -391,6 +391,10 @@ private fun PermissionCenter(onBack:()->Unit) {
     val contacts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
     val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh++ }
     fun granted(permission:String):Boolean = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    val cameraGranted = remember(refresh) { granted(Manifest.permission.CAMERA) }
+    val microphoneGranted = remember(refresh) { granted(Manifest.permission.RECORD_AUDIO) }
+    val contactsGranted = remember(refresh) { granted(Manifest.permission.READ_CONTACTS) }
+    val locationGranted = remember(refresh) { granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION) }
     Column(Modifier.fillMaxSize().padding(horizontal=18.dp)) {
         Row(Modifier.fillMaxWidth().padding(top=16.dp,bottom=18.dp),verticalAlignment=Alignment.CenterVertically) {
             IconButton(onClick=onBack) { Icon(Icons.Default.ArrowBack,null,tint=White) }
@@ -401,13 +405,12 @@ private fun PermissionCenter(onBack:()->Unit) {
         }
         Text("Доступы запрашиваются только для соответствующих функций. Их можно изменить в настройках Android в любое время.",color=Muted,fontSize=13.sp,lineHeight=19.sp,modifier=Modifier.padding(bottom=18.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Surface).border(1.dp,Edge.copy(alpha=.6f),RoundedCornerShape(18.dp)).padding(horizontal=15.dp)) {
-            PermissionRow(Icons.Default.CameraAlt,"Камера","Видеосообщения-кружки и фото",granted(Manifest.permission.CAMERA)) { camera.launch(Manifest.permission.CAMERA) }
+            PermissionRow(Icons.Default.CameraAlt,"Камера","Видеосообщения-кружки и фото",cameraGranted) { camera.launch(Manifest.permission.CAMERA) }
             DividerLine()
-            PermissionRow(Icons.Default.Mic,"Микрофон","Голосовые и видеосообщения",granted(Manifest.permission.RECORD_AUDIO)) { microphone.launch(Manifest.permission.RECORD_AUDIO) }
+            PermissionRow(Icons.Default.Mic,"Микрофон","Голосовые и видеосообщения",microphoneGranted) { microphone.launch(Manifest.permission.RECORD_AUDIO) }
             DividerLine()
-            PermissionRow(Icons.Default.Contacts,"Контакты","Поиск знакомых и синхронизация адресной книги",granted(Manifest.permission.READ_CONTACTS)) { contacts.launch(Manifest.permission.READ_CONTACTS) }
+            PermissionRow(Icons.Default.Contacts,"Контакты","Поиск знакомых и синхронизация адресной книги",contactsGranted) { contacts.launch(Manifest.permission.READ_CONTACTS) }
             DividerLine()
-            val locationGranted = granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
             PermissionRow(Icons.Default.LocationOn,"Местоположение","Отправка геопозиции в чатах",locationGranted) {
                 location.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
             }
